@@ -164,6 +164,7 @@ PDF本文は登録されないため、必要に応じてインスペクタ画�
 
 - **Obsidian Web Viewer 内では「Obsidianで開く」が動作しません。** `obsidian://` URI がWeb Viewer側で処理されないため、通常のWebブラウザでこのアプリを使用してください。
 - **Docling の初回利用時**、PDF本文・図の抽出に使う機械学習モデル（約1.3GB）が自動ダウンロードされます。`config.yaml` の `import_settings.extract_full_text: false` で本文抽出を無効化できます。
+- モデルを事前取得した場合は、`import_settings.docling_artifacts_path` にモデルのルートフォルダーを指定すると、モデルを直接読み込めます。空欄なら従来どおり自動ダウンロードします。
 - **監視フォルダの自動検知**は、Windows + Google Drive同期環境では稀に不安定になることがあります。その場合は「PDFを取り込む」ボタンでの手動取り込みをご利用ください。
 
 ## よくある質問（FAQ）

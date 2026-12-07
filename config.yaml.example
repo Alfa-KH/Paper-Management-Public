@@ -20,3 +20,4 @@ import_settings:
   watch_interval_sec: 2
   contact_email: ""        # CrossRef polite pool 用の連絡先メール
   extract_full_text: true  # PDF本文・図をMDに埋め込む（Docling使用、false で無効化）
+  docling_artifacts_path: ""  # 取得済みモデルのルートフォルダー（空欄なら自動ダウンロード）

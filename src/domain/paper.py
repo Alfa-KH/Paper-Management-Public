@@ -13,6 +13,7 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from urllib.parse import quote
 
 # ============================================================
 # Constants
@@ -126,9 +127,7 @@ class InitialLetter:
     def __post_init__(self) -> None:
         normalized = self.letter.upper()
         if normalized not in VALID_INITIAL_LETTERS:
-            raise ValueError(
-                f"letter must be A-Z or '#', got '{self.letter}'"
-            )
+            raise ValueError(f"letter must be A-Z or '#', got '{self.letter}'")
         object.__setattr__(self, "letter", normalized)
 
     @classmethod
@@ -297,9 +296,7 @@ class Paper:
     note_path: str | None
     initial_letter: InitialLetter
     tags: list[str] = field(default_factory=list)
-    imported_at: datetime = field(
-        default_factory=lambda: datetime.now(tz=UTC)
-    )
+    imported_at: datetime = field(default_factory=lambda: datetime.now(tz=UTC))
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Paper):
@@ -332,13 +329,10 @@ class Paper:
             paper_id = PaperId.from_pdf_bytes(pdf_head_bytes)
         else:
             raise ValueError(
-                "Either DOI or pdf_head_bytes must be provided "
-                "to generate a PaperId"
+                "Either DOI or pdf_head_bytes must be provided to generate a PaperId"
             )
 
-        initial = InitialLetter.from_family_name(
-            metadata.first_author.family_name
-        )
+        initial = InitialLetter.from_family_name(metadata.first_author.family_name)
 
         return cls(
             id=paper_id,
@@ -421,7 +415,10 @@ class Paper:
         )
 
         heading = f"# {file_name.value}\n"
-        pdf_link = f"\n[PDFを開く]({pdf_filename})\n" if self.has_pdf else ""
+        # Encode spaces and URL delimiters so Markdown resolves the full filename.
+        pdf_link = (
+            f"\n[PDFを開く]({quote(pdf_filename, safe='')})\n" if self.has_pdf else ""
+        )
 
         return frontmatter + "\n" + heading + pdf_link
 

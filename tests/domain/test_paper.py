@@ -224,7 +224,9 @@ class TestPaperFileName:
 
     def test_paperpile_format_single_author(self) -> None:
         authors = [Author(family_name="Kitano", given_name="T")]
-        fname = PaperFileName.build(authors=authors, year=2024, title="Tracheal Regeneration")
+        fname = PaperFileName.build(
+            authors=authors, year=2024, title="Tracheal Regeneration"
+        )
         assert fname.value == "Kitano 2024 - Tracheal Regeneration"
 
     def test_paperpile_format_two_authors(self) -> None:
@@ -232,7 +234,9 @@ class TestPaperFileName:
             Author(family_name="Kitano", given_name="T"),
             Author(family_name="Suzuki", given_name="H"),
         ]
-        fname = PaperFileName.build(authors=authors, year=2024, title="Tracheal Regeneration")
+        fname = PaperFileName.build(
+            authors=authors, year=2024, title="Tracheal Regeneration"
+        )
         assert fname.value == "Kitano and Suzuki 2024 - Tracheal Regeneration"
 
     def test_paperpile_format_three_or_more_authors(self) -> None:
@@ -241,7 +245,9 @@ class TestPaperFileName:
             Author(family_name="Suzuki", given_name="H"),
             Author(family_name="Yamada", given_name="K"),
         ]
-        fname = PaperFileName.build(authors=authors, year=2024, title="Tracheal Regeneration")
+        fname = PaperFileName.build(
+            authors=authors, year=2024, title="Tracheal Regeneration"
+        )
         assert fname.value == "Kitano et al. 2024 - Tracheal Regeneration"
 
     def test_os_forbidden_chars_removed(self) -> None:
@@ -445,7 +451,10 @@ class TestPaper:
 
     def test_create_paper_with_doi(self, sample_paper: Paper) -> None:
         assert sample_paper.id.value == "10.1234/trachea.2024"
-        assert sample_paper.metadata.title == "Tracheal Regeneration Under Mechanical Stress"
+        assert (
+            sample_paper.metadata.title
+            == "Tracheal Regeneration Under Mechanical Stress"
+        )
 
     def test_create_paper_with_doi_without_pdf(self, sample_metadata: Metadata) -> None:
         paper = Paper.create(metadata=sample_metadata)
@@ -494,6 +503,34 @@ class TestPaper:
         assert "paper_id:" in md_text or "paper_id" in md_text
         assert "Kitano" in md_text
         assert "2024" in md_text
+
+    @pytest.mark.parametrize(
+        ("title", "encoded_title"),
+        [
+            (
+                "Eight-hours adaptive stimulation",
+                "Eight-hours%20adaptive%20stimulation",
+            ),
+            ("Study (pilot)", "Study%20%28pilot%29"),
+            ("Study #1 at 50%", "Study%20%231%20at%2050%25"),
+            ("研究", "%E7%A0%94%E7%A9%B6"),
+        ],
+    )
+    def test_to_markdown_note_encodes_pdf_link(
+        self, title: str, encoded_title: str
+    ) -> None:
+        metadata = Metadata(
+            title=title,
+            authors=[Author(family_name="Arlotti", given_name="Mattia")],
+            year=PublicationYear(2018),
+            doi=DOI("10.1212/wnl.0000000000005121"),
+        )
+        paper = Paper.create(metadata=metadata, pdf_path="A/test.pdf")
+
+        md_text = paper.to_markdown_note()
+
+        assert f"[PDFを開く](Arlotti%202018%20-%20{encoded_title}.pdf)" in md_text
+        assert f'pdf_filename: "Arlotti 2018 - {title}.pdf"' in md_text
 
     def test_to_markdown_note_includes_abstract(self) -> None:
         metadata = Metadata(

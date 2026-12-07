@@ -299,3 +299,37 @@ class TestPolitePool:
         request = route.calls[0].request
         user_agent = request.headers.get("user-agent", "")
         assert "test@example.com" in user_agent
+
+
+@pytest.mark.parametrize(
+    ("abstract", "expected"),
+    [
+        ("Plain abstract.", "Plain abstract."),
+        (
+            "<jats:abstract><jats:sec><jats:title>Objective</jats:title>"
+            "<jats:p>Test <jats:italic>adaptive</jats:italic> DBS &amp; care.</jats:p>"
+            "</jats:sec><jats:sec><jats:title>Results</jats:title>"
+            "<jats:p>It worked.</jats:p></jats:sec></jats:abstract>",
+            "Objective\n\nTest adaptive DBS & care.\n\nResults\n\nIt worked.",
+        ),
+        (
+            "<p>First paragraph.</p><p>Second paragraph.</p>",
+            "First paragraph.\n\nSecond paragraph.",
+        ),
+        (None, ""),
+        ("", ""),
+        ({"unexpected": "value"}, ""),
+    ],
+)
+@respx.mock
+def test_resolve_preserves_abstract(
+    resolver: CrossRefMetadataResolver, abstract: object, expected: str
+) -> None:
+    doi = DOI("10.1234/abstract")
+    data = {"message": {**SAMPLE_CROSSREF_RESPONSE["message"], "abstract": abstract}}
+    respx.get(f"{CROSSREF_BASE_URL}/works/{doi.value}").mock(
+        return_value=httpx.Response(200, json=data)
+    )
+    result = resolver.resolve(doi)
+    assert result is not None
+    assert result.abstract == expected

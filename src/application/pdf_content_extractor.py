@@ -12,6 +12,8 @@ import logging
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from src.config.settings import get_import_settings
+
 logger = logging.getLogger(__name__)
 
 # ============================================================
@@ -95,7 +97,7 @@ class ExtractionResult:
     @property
     def is_successful(self) -> bool:
         """Return True if extraction produced usable content."""
-        return self.body_markdown is not None
+        return bool(self.body_markdown and self.body_markdown.strip())
 
 
 # ============================================================
@@ -110,9 +112,8 @@ def extract_pdf_content(pdf_path: str) -> ExtractionResult:
     Markdown representation of the PDF content along with any
     embedded figures.
 
-    On any failure (import error, conversion error, etc.), returns
-    an ExtractionResult with body_markdown=None so the caller can
-    gracefully degrade.
+    If Docling fails or returns empty text, fall back to embedded PDF text.
+    Returns body_markdown=None only when neither method yields usable text.
 
     Args:
         pdf_path: Absolute path to the PDF file.
@@ -127,7 +128,10 @@ def extract_pdf_content(pdf_path: str) -> ExtractionResult:
         )
 
     try:
-        return _do_extraction(path)
+        result = _do_extraction(path)
+        if result.is_successful:
+            return result
+        reason = result.error_message or "Docling produced no text"
     except Exception as exc:
         logger.warning(
             "Docling extraction failed for %s: %s",
@@ -135,8 +139,40 @@ def extract_pdf_content(pdf_path: str) -> ExtractionResult:
             exc,
             exc_info=True,
         )
+        reason = f"Docling extraction failed: {exc}"
+
+    return _extract_embedded_text(path, reason)
+
+
+def _extract_embedded_text(pdf_path: Path, reason: str) -> ExtractionResult:
+    """Recover searchable PDF text when Docling or its models are unavailable.
+
+    This fallback needs no downloaded models. It cannot recover scanned text,
+    figures, or table layout, so its limitations are recorded in the note.
+    """
+    from pypdf import PdfReader
+
+    try:
+        reader = PdfReader(pdf_path)
+        pages = [(page.extract_text() or "").strip() for page in reader.pages]
+        if not any(pages):
+            return ExtractionResult(
+                error_message=f"{reason}; PDF contains no embedded text (OCR required)",
+            )
+        sections = [
+            "> PDFの埋め込みテキストから本文を抽出しました。"
+            "図・表のレイアウトは再現していません。原本PDFも参照してください。"
+        ]
+        for number, text in enumerate(pages, start=1):
+            if not text:
+                text = "> このページには抽出可能なテキストがありません。原本PDFを参照してください。"
+            sections.append(f"## Page {number}\n\n{text}")
+        logger.warning("Using embedded PDF text fallback for %s: %s", pdf_path, reason)
+        return ExtractionResult(body_markdown="\n\n".join(sections))
+    except Exception as exc:
+        logger.warning("PDF text fallback failed for %s: %s", pdf_path, exc)
         return ExtractionResult(
-            error_message=f"Extraction failed: {exc}",
+            error_message=f"{reason}; PDF text extraction failed: {exc}"
         )
 
 
@@ -194,7 +230,8 @@ def _do_extraction(pdf_path: Path) -> ExtractionResult:
     # Enable picture image generation so figures can be extracted.
     # Without generate_picture_images=True, Docling discards the image
     # data and PictureItem.get_image() returns None -> no figures saved.
-    pipeline_options = PdfPipelineOptions()
+    artifacts_path = get_import_settings().get("docling_artifacts_path") or None
+    pipeline_options = PdfPipelineOptions(artifacts_path=artifacts_path)
     pipeline_options.generate_picture_images = True
     pipeline_options.images_scale = IMAGES_SCALE
 
@@ -265,7 +302,7 @@ def _extract_figures(result: object) -> list[ExtractedFigure]:
 
                 extracted_count += 1
                 filename = f"{FIGURE_PREFIX}-{extracted_count}.{FIGURE_FORMAT}"
-                alt_text = _get_picture_caption(picture, source_index)
+                alt_text = _get_picture_caption(picture, extracted_count)
 
                 figures.append(
                     ExtractedFigure(

@@ -5,6 +5,8 @@ from __future__ import annotations
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pytest
+
 from src.application.pdf_content_extractor import (
     ASSETS_FOLDER_SUFFIX,
     ExtractedFigure,
@@ -438,8 +440,9 @@ class TestFigureSizeFiltering:
 
         assert len(result.figures) == 0
 
+    @pytest.mark.parametrize("captioned", [True, False])
     def test_source_index_preserved_when_small_pics_skipped(
-        self, tmp_path: Path
+        self, tmp_path: Path, captioned: bool
     ) -> None:
         """source_index counts all pictures, including skipped small ones.
 
@@ -451,9 +454,13 @@ class TestFigureSizeFiltering:
         pdf_file.write_bytes(b"%PDF-1.4 fake content")
 
         small1, _ = _make_mock_picture_with_size(50, 50)
-        large1, _ = _make_mock_picture_with_size(600, 400, caption="Real Fig A")
+        large1, _ = _make_mock_picture_with_size(
+            600, 400, caption="Real Fig A" if captioned else None
+        )
         small2, _ = _make_mock_picture_with_size(80, 60)
-        large2, _ = _make_mock_picture_with_size(700, 500, caption="Real Fig B")
+        large2, _ = _make_mock_picture_with_size(
+            700, 500, caption="Real Fig B" if captioned else None
+        )
 
         mock_doc = MagicMock()
         mock_doc.export_to_markdown.return_value = "# Title"
@@ -478,6 +485,8 @@ class TestFigureSizeFiltering:
         # Filenames use extracted_count (sequential among kept figures)
         assert result.figures[0].filename == "figure-1.png"
         assert result.figures[1].filename == "figure-2.png"
+        assert result.figures[0].alt_text == ("Real Fig A" if captioned else "Figure 1")
+        assert result.figures[1].alt_text == ("Real Fig B" if captioned else "Figure 2")
 
     def test_exact_threshold_excluded(self, tmp_path: Path) -> None:
         """A picture exactly at (threshold-1, threshold-1) is excluded (strictly less than)."""
@@ -509,3 +518,128 @@ class TestFigureSizeFiltering:
 
         # Exactly at threshold -> kept (< is strict)
         assert len(result.figures) == 1
+
+
+# Real PDFs exercise the fallback independently of Docling and network access.
+def _write_text_pdf(path: Path, texts: list[str]) -> None:
+    from pypdf import PdfWriter
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    writer = PdfWriter()
+    font = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Font"),
+            NameObject("/Subtype"): NameObject("/Type1"),
+            NameObject("/BaseFont"): NameObject("/Helvetica"),
+        }
+    )
+    for text in texts:
+        page = writer.add_blank_page(width=612, height=792)
+        page[NameObject("/Resources")] = DictionaryObject(
+            {NameObject("/Font"): DictionaryObject({NameObject("/F1"): font})}
+        )
+        stream = DecodedStreamObject()
+        stream.set_data(f"BT /F1 12 Tf 72 720 Td ({text}) Tj ET".encode("ascii"))
+        page[NameObject("/Contents")] = stream
+    writer.write(path)
+
+
+def test_missing_docling_model_recovers_all_pdf_pages(tmp_path: Path) -> None:
+    pdf = tmp_path / "paper.pdf"
+    _write_text_pdf(pdf, ["Abstract from first page.", "Results from second page."])
+    with patch(
+        "src.application.pdf_content_extractor._do_extraction",
+        side_effect=FileNotFoundError("model.safetensors"),
+    ):
+        result = extract_pdf_content(str(pdf))
+    assert result.is_successful
+    assert "## Page 1" in result.body_markdown
+    assert "Abstract from first page." in result.body_markdown
+    assert "## Page 2" in result.body_markdown
+    assert "Results from second page." in result.body_markdown
+    assert "図・表のレイアウトは再現していません" in result.body_markdown
+    assert result.figures == []
+
+
+def test_empty_docling_output_uses_pdf_text(tmp_path: Path) -> None:
+    pdf = tmp_path / "paper.pdf"
+    _write_text_pdf(pdf, ["Embedded text."])
+    with patch(
+        "src.application.pdf_content_extractor._do_extraction",
+        return_value=ExtractionResult(body_markdown="  "),
+    ):
+        result = extract_pdf_content(str(pdf))
+    assert result.is_successful
+    assert "Embedded text." in result.body_markdown
+
+
+def test_image_only_pdf_does_not_report_success(tmp_path: Path) -> None:
+    pdf = tmp_path / "scan.pdf"
+    _write_text_pdf(pdf, [""])
+    with patch(
+        "src.application.pdf_content_extractor._do_extraction",
+        side_effect=RuntimeError("OCR unavailable"),
+    ):
+        result = extract_pdf_content(str(pdf))
+    assert not result.is_successful
+    assert "OCR required" in result.error_message
+    assert "OCR unavailable" in result.error_message
+
+
+def test_blank_page_is_explicit_in_partial_text_extraction(tmp_path: Path) -> None:
+    pdf = tmp_path / "mixed.pdf"
+    _write_text_pdf(pdf, ["Readable page.", ""])
+    with patch(
+        "src.application.pdf_content_extractor._do_extraction",
+        side_effect=RuntimeError("Model unavailable"),
+    ):
+        result = extract_pdf_content(str(pdf))
+    assert result.is_successful
+    assert "## Page 2" in result.body_markdown
+    assert "このページには抽出可能なテキストがありません" in result.body_markdown
+
+
+def test_successful_docling_conversion_does_not_use_fallback(tmp_path: Path) -> None:
+    pdf = tmp_path / "paper.pdf"
+    pdf.touch()
+    docling_result = ExtractionResult(body_markdown="# Full content")
+    with (
+        patch(
+            "src.application.pdf_content_extractor._do_extraction",
+            return_value=docling_result,
+        ),
+        patch(
+            "src.application.pdf_content_extractor._extract_embedded_text"
+        ) as fallback,
+    ):
+        assert extract_pdf_content(str(pdf)) is docling_result
+    fallback.assert_not_called()
+
+
+@pytest.mark.parametrize("configured_path", ["", "C:/models/docling"])
+def test_docling_uses_configured_artifact_directory(
+    tmp_path: Path, configured_path: str
+) -> None:
+    pdf = tmp_path / "paper.pdf"
+    pdf.touch()
+    converter = MagicMock()
+    converter.convert.return_value.document.export_to_markdown.return_value = "Body"
+    converter.convert.return_value.document.pictures = []
+    with (
+        patch(
+            "src.application.pdf_content_extractor.get_import_settings",
+            return_value={"docling_artifacts_path": configured_path},
+        ),
+        patch(
+            "docling.document_converter.DocumentConverter", return_value=converter
+        ) as factory,
+    ):
+        result = extract_pdf_content(str(pdf))
+    from docling.datamodel.base_models import InputFormat
+
+    options = factory.call_args.kwargs["format_options"][
+        InputFormat.PDF
+    ].pipeline_options
+    assert options.artifacts_path == (configured_path or None)
+    assert options.generate_picture_images is True
+    assert result.is_successful

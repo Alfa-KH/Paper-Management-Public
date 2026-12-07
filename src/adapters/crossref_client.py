@@ -9,6 +9,7 @@ Polite pool compliance: User-Agent includes contact email.
 from __future__ import annotations
 
 import logging
+from html.parser import HTMLParser
 from typing import Any
 
 import httpx
@@ -142,6 +143,7 @@ class CrossRefMetadataResolver(MetadataResolver):
                 authors=tuple(authors),
                 year=PublicationYear(year),
                 doi=doi,
+                abstract=_abstract_to_text(message.get("abstract")),
                 journal=self._extract_first_text(message, "container-title"),
                 journal_abbrev=self._extract_first_text(
                     message, "short-container-title"
@@ -203,3 +205,35 @@ class CrossRefMetadataResolver(MetadataResolver):
                 if date_parts and date_parts[0]:
                     return date_parts[0][0]
         return None
+
+
+class _AbstractTextParser(HTMLParser):
+    """Convert Crossref JATS/HTML abstracts to readable plain text."""
+
+    _BLOCK_TAGS = {"abstract", "sec", "title", "p", "br", "div"}
+
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.parts: list[str] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.rsplit(":", 1)[-1] in self._BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag.rsplit(":", 1)[-1] in self._BLOCK_TAGS:
+            self.parts.append("\n")
+
+    def handle_data(self, data: str) -> None:
+        self.parts.append(data)
+
+
+def _abstract_to_text(value: object) -> str:
+    """Keep paragraph boundaries while removing JATS/HTML markup."""
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    parser = _AbstractTextParser()
+    parser.feed(value)
+    parser.close()
+    lines = (" ".join(line.split()) for line in "".join(parser.parts).splitlines())
+    return "\n\n".join(line for line in lines if line)
