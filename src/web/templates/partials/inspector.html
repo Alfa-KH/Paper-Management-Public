@@ -1,41 +1,69 @@
 <!-- Inspector panel: paper detail view in the right column. -->
 {% if paper is defined and paper %}
-<div class="inspector__section">
-  <h3 class="heading-h3" style="margin-bottom: var(--space-2);">{{ t('inspector.heading') }}</h3>
+<div class="inspector-paper" data-selected-paper="{{ paper.id.value }}">
+<header class="inspector__header">
+  <h2 id="inspector-title" class="paper-title inspector__title">{{ paper.metadata.title }}</h2>
+<div class="inspector__actions">
+    {% if obsidian_note_path %}
+    <button class="btn btn--primary obsidian-open-btn"
+            type="button"
+            data-file="{{ obsidian_note_path }}"
+            title="{{ t('inspector.open_obsidian_note_title') }}">
+      {{ t('inspector.open_obsidian') }}
+    </button>
+    {% endif %}
+    {% if obsidian_pdf_path %}
+    <button class="btn btn--secondary obsidian-open-btn"
+            type="button"
+            data-file="{{ obsidian_pdf_path }}"
+            title="{{ t('inspector.open_pdf_title') }}">
+      {{ t('inspector.open_pdf') }}
+    </button>
+    {% elif paper is defined and paper and not paper.has_pdf %}
+    <button class="btn btn--secondary"
+            type="button"
+            hx-post="/papers/{{ paper.id.value | urlencode }}/attach-pdf"
+            hx-target="#inspector-panel"
+            hx-swap="innerHTML"
+            title="{{ t('inspector.attach_pdf_title') }}">
+      {{ t('inspector.attach_pdf') }}
+    </button>
+    {% endif %}
 </div>
 
-<div class="inspector__section">
-  <div class="paper-title" style="margin-bottom: var(--space-3);">{{ paper.metadata.title }}</div>
-</div>
+</header>
 
+<div class="inspector__body" tabindex="0" aria-labelledby="inspector-title">
 <div class="inspector__section">
   <div class="text-label" style="margin-bottom: var(--space-1);">{{ t('inspector.authors') }}</div>
-  {% for author in paper.metadata.authors %}
-  <div style="font-size: var(--text-body);">{{ author.display_name }}</div>
-  {% endfor %}
+  <div class="inspector__authors">
+    {% for author in paper.metadata.authors %}
+    <span>{{ author.display_name }}{% if not loop.last %};{% endif %}</span>
+    {% endfor %}
+  </div>
 </div>
 
-<div class="inspector__section">
-  <div class="text-label" style="margin-bottom: var(--space-1);">{{ t('inspector.publication_year') }}</div>
-  <span class="meta-chip">{{ paper.metadata.year.value }}</span>
-</div>
-
-{% if paper.metadata.doi %}
-<div class="inspector__section">
-  <div class="text-label" style="margin-bottom: var(--space-1);">{{ t('inspector.doi') }}</div>
-  <span class="meta-chip">{{ paper.metadata.doi.value }}</span>
-</div>
-{% endif %}
-
-<div class="inspector__section">
-  <div class="text-label" style="margin-bottom: var(--space-1);">{{ t('inspector.paper_id') }}</div>
-  <span class="meta-chip">{{ paper.id.value }}</span>
-</div>
+<dl class="inspector__metadata">
+  <div class="inspector__section inspector__metadata-row">
+    <dt class="text-label">{{ t('inspector.publication_year') }}</dt>
+    <dd><span class="meta-chip">{{ paper.metadata.year.value }}</span></dd>
+  </div>
+  {% if paper.metadata.doi %}
+  <div class="inspector__section inspector__metadata-row">
+    <dt class="text-label">{{ t('inspector.doi') }}</dt>
+    <dd><span class="meta-chip">{{ paper.metadata.doi.value }}</span></dd>
+  </div>
+  {% endif %}
+  <div class="inspector__section inspector__metadata-row">
+    <dt class="text-label">{{ t('inspector.paper_id') }}</dt>
+    <dd><span class="meta-chip">{{ paper.id.value }}</span></dd>
+  </div>
+</dl>
 
 {% if paper.metadata.abstract %}
 <div class="inspector__section">
   <div class="text-label" style="margin-bottom: var(--space-1);">{{ t('inspector.abstract') }}</div>
-  <p style="font-size: var(--text-body); line-height: 1.7; margin: 0; white-space: pre-wrap;">{{ paper.metadata.abstract }}</p>
+  <p class="inspector__abstract">{{ paper.metadata.abstract }}</p>
 </div>
 {% endif %}
 
@@ -90,36 +118,6 @@
   {% endif %}
 </div>
 
-<div class="inspector__section" style="border-bottom: none;">
-  <div style="display: flex; flex-direction: column; gap: var(--space-2);">
-    {% if obsidian_note_path %}
-    <button class="btn btn--primary obsidian-open-btn"
-            type="button"
-            data-file="{{ obsidian_note_path }}"
-            title="{{ t('inspector.open_obsidian_note_title') }}">
-      {{ t('inspector.open_obsidian') }}
-    </button>
-    {% endif %}
-    {% if obsidian_pdf_path %}
-    <button class="btn btn--secondary obsidian-open-btn"
-            type="button"
-            data-file="{{ obsidian_pdf_path }}"
-            title="{{ t('inspector.open_pdf_title') }}">
-      {{ t('inspector.open_pdf') }}
-    </button>
-    {% elif paper is defined and paper and not paper.has_pdf %}
-    <button class="btn btn--secondary"
-            type="button"
-            hx-post="/papers/{{ paper.id.value | urlencode }}/attach-pdf"
-            hx-target="#inspector-panel"
-            hx-swap="innerHTML"
-            title="{{ t('inspector.attach_pdf_title') }}">
-      {{ t('inspector.attach_pdf') }}
-    </button>
-    {% endif %}
-  </div>
-</div>
-
 <div class="inspector__section" style="border-bottom: none; margin-top: var(--space-4);">
   <button class="btn btn--danger"
           type="button"
@@ -132,6 +130,8 @@
   </button>
 </div>
 
+</div>
+</div>
 {% else %}
 <div class="empty-state" style="height: 100%;">
   <div class="empty-state__message">{{ t('inspector.select_paper_message') }}</div>

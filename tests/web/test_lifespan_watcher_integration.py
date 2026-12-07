@@ -12,8 +12,39 @@ import threading
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import pytest
 import yaml
 from fastapi.testclient import TestClient
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_translation_worker_is_opt_in_and_stops_with_app(
+    tmp_path, monkeypatch, enabled
+):
+    config_path = _make_config(tmp_path)
+    config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+    config["translation"] = {"enabled": enabled, "model": "test-model"}
+    config_path.write_text(yaml.safe_dump(config), encoding="utf-8")
+    monkeypatch.setenv("PAPER_MGMT_CONFIG", str(config_path))
+    with (
+        patch("src.application.translation_service.TranslationService") as worker,
+        patch("src.web.app.FolderWatcher"),
+    ):
+        from src.web.app import create_app
+
+        with TestClient(create_app()) as client:
+            if enabled:
+                worker.return_value.start.assert_called_once()
+                assert (
+                    client.app.state.import_service._on_content_ready
+                    == worker.return_value.enqueue
+                )
+            else:
+                worker.assert_not_called()
+                assert client.app.state.import_service._on_content_ready is None
+        if enabled:
+            worker.return_value.stop.assert_called_once()
+
 
 # ============================================================
 # Helpers

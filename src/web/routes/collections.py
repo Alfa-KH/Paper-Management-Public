@@ -144,7 +144,8 @@ async def add_paper_to_collection(
                 "collections.add_success",
             ),
             "type": "success",
-        }
+        },
+        "libraryChanged": {},
     }
     return Response(
         status_code=204,

@@ -1,0 +1,7 @@
+<div id="library-state" hidden data-query="{{ search_query }}" data-collection="{{ collection_id }}" {% if oob %}hx-swap-oob="outerHTML"{% endif %}>
+  <input type="hidden" name="collection_id" value="{{ collection_id }}">
+  <input type="hidden" name="letter" value="{{ active_letter }}">
+  <input type="hidden" name="author" value="{{ search_author }}">
+  {% if search_year is not none %}<input type="hidden" name="year" value="{{ search_year }}">{% endif %}
+  <input type="hidden" name="tag" value="{{ search_tag }}">
+</div>

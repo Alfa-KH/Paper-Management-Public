@@ -19,7 +19,12 @@
     "obsidian_search_button": "Search in Obsidian",
     "rescan_title": "Rescan library",
     "initial_rail_aria": "Initial letter index",
-    "rescan_done": "Rescan completed ({count} papers)"
+    "rescan_done": "Rescan completed ({count} papers)",
+    "all_papers": "All papers",
+    "all_initials": "All",
+    "resize_sidebar": "Resize left panel",
+    "resize_sidebar_help": "Drag left or right to resize. Double-click to reset.",
+    "resize_inspector": "Resize paper details panel"
   },
   "settings": {
     "title": "Settings",

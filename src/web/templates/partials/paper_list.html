@@ -1,5 +1,15 @@
 <!-- Paper list: hairline-ruled rows with editorial Mincho titles + monospace metadata -->
-{% if papers %}
+{% if collection_missing %}
+<div class="empty-state">
+  <div class="empty-state__message">{{ t('collection_papers.not_found_message') }}</div>
+  <a class="btn btn--secondary" href="/">{{ t('library.all_papers') }}</a>
+</div>
+{% elif collection_empty %}
+<div class="empty-state">
+  <div class="empty-state__message">{{ t('collection_papers.empty_message') }}</div>
+  <p class="text-label">{{ t('collection_papers.empty_help') }}</p>
+</div>
+{% elif papers %}
 {% for paper in papers %}
 <a class="paper-list__item"
    hx-get="/inspector/{{ paper.id.value | urlencode }}"

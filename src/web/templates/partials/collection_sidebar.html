@@ -1,0 +1,18 @@
+<nav id="collection-sidebar" class="collection-sidebar" aria-label="{{ t('collections.list_heading') }}" {% if oob %}hx-swap-oob="outerHTML"{% endif %}>
+  <h2 class="text-label collection-sidebar__heading">{{ t('nav.collections') }}</h2>
+  <a class="collection-sidebar__item {% if not collection_id %}collection-sidebar__item--active{% endif %}"
+     href="/" hx-get="/papers" hx-target="#paper-list" hx-swap="innerHTML"
+     {% if not collection_id %}aria-current="true"{% endif %}>
+    <span>{{ t('library.all_papers') }}</span><span class="collection-sidebar__count">{{ all_count }}</span>
+  </a>
+  {% for collection in collections %}
+  <a class="collection-sidebar__item {% if collection_id == collection.id.value %}collection-sidebar__item--active{% endif %}"
+     href="{{ collection_url(collection.id.value) }}"
+     hx-get="/papers{{ collection_url(collection.id.value)[1:] }}" hx-target="#paper-list" hx-swap="innerHTML"
+     {% if collection_id == collection.id.value %}aria-current="true"{% endif %}>
+    <span>{{ collection.name }}</span><span class="collection-sidebar__count">{{ collection_counts[collection.id.value] }}</span>
+  </a>
+  {% else %}
+  <p class="text-label collection-sidebar__heading">{{ t('collections.empty_message') }}</p>
+  {% endfor %}
+</nav>

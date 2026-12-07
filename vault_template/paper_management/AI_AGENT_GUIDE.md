@@ -106,6 +106,32 @@ organized by field, using `[[concepts/concept-slug]]` links.
 
 ## Strict Rules
 
+### Authorized Japanese bilingual workflow
+
+The user-authorized translation workflow is an exception to the body-addition restriction below.
+The application uses OpenAI API to produce Japanese-first paragraphs with folded English originals,
+preserving metadata, citations, numbers, units, figures and original tables. Generated content is
+bounded by `<!-- paper-translation:begin -->` and `<!-- paper-translation:end -->`.
+Never silently rewrite the English source or hand-written notes. Backups and resumable jobs live
+in `.translations/` outside the library scan. Keep API keys exclusively in the application's
+ignored `.env` (or OS environment), never in this vault, prompts, logs or frontmatter.
+Keep a consistent English/Japanese glossary and mark uncertain extraction as 要確認.
+For a single-source Wiki, use `status: stub` and link claims to the source paper's `^tr-b...` blocks.
+Do not generalize single-paper findings into consensus. Existing concept pages must be preserved.
+Translation automation starts disabled; the Arlotti et al. 2018 pilot is reviewed first.
+The application repository's `docs/translation.md` documents the CLI and recovery workflow.
+The v2 reading layout is title (bilingual), authors/journal/DOI (original spelling),
+a collapsed AI-generated Japanese summary, consolidated Abstract, main text, and folded supplementary sections.
+Keep the original Abstract's subsections as bold Japanese labels within the Japanese
+translation, followed by a single fold containing the entire English Abstract.
+The summary is distinct from both the original Abstract and any publisher-provided digest;
+claims must cite source blocks and must not add clinical recommendations or outside findings.
+Publication boilerplate and affiliations may be excluded from the reading view only;
+the source PDF and immutable translation backup retain them. Figure-label artifacts may
+be removed only with PDF geometry/character-span evidence, never by keyword deletion.
+Keep old block anchors when merging paragraphs. Use `translation_cli revise` for a versioned
+update, retaining the previous note, unchanged translations, user notes and existing Wiki pages.
+
 - Do not alter factual information of papers (title, authors, year, DOI, body text).
 - Additions to paper MDs are limited to "## Related Papers" and "## Related Concepts" sections.
   Do not break existing frontmatter values.

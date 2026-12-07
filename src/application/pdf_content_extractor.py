@@ -93,6 +93,7 @@ class ExtractionResult:
     body_markdown: str | None = None
     figures: list[ExtractedFigure] = field(default_factory=list)
     error_message: str = ""
+    provenance: dict = field(default_factory=dict)
 
     @property
     def is_successful(self) -> bool:
@@ -248,9 +249,15 @@ def _do_extraction(pdf_path: Path) -> ExtractionResult:
     # Extract figures
     figures = _extract_figures(result)
 
+    from src.application.translation_layout import layout_from_docling
+
+    exported = result.document.export_to_dict()
+    provenance = layout_from_docling(exported) if isinstance(exported, dict) else {}
+
     return ExtractionResult(
         body_markdown=body_markdown,
         figures=figures,
+        provenance=provenance,
     )
 
 

@@ -1,6 +1,14 @@
 # Local configuration (user-specific paths; never commit)
 config.yaml
 
+# Local secrets
+.env
+.env.*
+!.env.example
+
+# Translation runtime state (may contain unpublished paper text)
+.translations/
+
 # Python virtual environment and bytecode
 .venv/
 __pycache__/
@@ -9,6 +17,7 @@ __pycache__/
 
 # Test cache
 .pytest_cache/
+.cache/
 
 # OS files
 .DS_Store

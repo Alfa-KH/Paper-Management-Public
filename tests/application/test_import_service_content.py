@@ -7,7 +7,7 @@ after a paper has been saved. All Docling interactions are mocked.
 from __future__ import annotations
 
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 
@@ -16,6 +16,40 @@ from src.application.metadata_buffer import MetadataBuffer
 from src.application.pdf_content_extractor import ExtractedFigure, ExtractionResult
 from src.domain.paper import DOI, Author, Metadata, Paper, PaperId, PublicationYear
 from src.domain.ports import MetadataResolver, PaperRepository
+
+
+def test_content_ready_callback_receives_exact_source_range(setup_with_extraction):
+    service, repo, _, _, library_root = setup_with_extraction
+    source_pdf = _create_test_pdf(library_root / "source.pdf")
+    paper = Paper.create(metadata=_make_metadata(), pdf_path=str(source_pdf))
+    repo.save(paper)
+    callback = Mock()
+    service._on_content_ready = callback
+    body = "## Methods\n\nSix patients were included."
+    with patch(
+        "src.application.import_service.extract_pdf_content",
+        return_value=ExtractionResult(body_markdown=body, figures=[]),
+    ):
+        service._extract_and_append_content(str(source_pdf), paper)
+    note, paper_id, start, end = callback.call_args.args
+    assert paper_id == paper.id.value
+    assert note.read_text(encoding="utf-8")[start:end] == body
+
+
+def test_failed_translation_enqueue_keeps_english_note(setup_with_extraction, caplog):
+    service, repo, _, _, library_root = setup_with_extraction
+    source_pdf = _create_test_pdf(library_root / "source.pdf")
+    paper = Paper.create(metadata=_make_metadata(), pdf_path=str(source_pdf))
+    repo.save(paper)
+    service._on_content_ready = Mock(side_effect=RuntimeError("never-log-this-secret"))
+    with patch(
+        "src.application.import_service.extract_pdf_content",
+        return_value=ExtractionResult(body_markdown="English body", figures=[]),
+    ):
+        service._extract_and_append_content(str(source_pdf), paper)
+    assert "English body" in Path(paper.note_path).read_text(encoding="utf-8")
+    assert "never-log-this-secret" not in caplog.text
+
 
 # ============================================================
 # Fixtures and helpers

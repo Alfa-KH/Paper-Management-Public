@@ -6,6 +6,11 @@
 
 language: "ja"  # UI表示言語: ja（日本語）/ en（English）/ zh（简体中文）
 
+# APIキーは .env の OPENAI_API_KEY に設定（ここには記載しない）
+translation:
+  enabled: false  # 見本を確認してから true に変更
+  model: "gpt-6.2-sol"
+
 paths:
   library_root: ""   # 論文保存ルート（vault_template の paper_management/library）
   vault_path: ""     # Obsidian Vault のルート

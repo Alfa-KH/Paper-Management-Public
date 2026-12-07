@@ -2,25 +2,35 @@
 
 {% block title %}{{ t('library.title') }} — Paper Management{% endblock %}
 
+{% block layout_class %}library-layout{% endblock %}
+{% block layout_attributes %}id="library-view" hx-history="false" hx-sync="this:replace"{% endblock %}
 {% block layout %}
+{% include "partials/collection_sidebar.html" %}
+{% include "partials/library_state.html" %}
 <!-- Left column: Initial Rail -->
 {% include "partials/initial_rail.html" %}
+<div id="library-sidebar-resizer" class="library-panel-resizer library-sidebar-resizer"
+     role="separator" aria-orientation="vertical" tabindex="0"
+     aria-controls="collection-sidebar" aria-valuemin="120" aria-valuemax="480" aria-valuenow="150"
+     aria-label="{{ t('library.resize_sidebar') }}" title="{{ t('library.resize_sidebar_help') }}"></div>
 
-<!-- Center column: Toolbar + Paper List -->
-<div class="main-content">
+<!-- Workspace: shared toolbar above both paper panes. -->
+<div class="library-workspace">
   <!-- Top toolbar with search -->
-  <div class="top-toolbar">
+  <div class="top-toolbar" id="library-toolbar">
+    <button type="button" class="btn btn--secondary collection-toggle" aria-controls="collection-sidebar" aria-expanded="false">{{ t('nav.collections') }}</button>
     <input
+      id="library-search"
       class="search-input"
       type="search"
       name="q"
       placeholder="{{ t('library.search_placeholder') }}"
       value="{{ search_query }}"
       hx-get="/papers"
-      hx-trigger="keyup changed delay:300ms, search"
+      hx-trigger="input delay:300ms, search"
       hx-target="#paper-list"
       hx-swap="innerHTML"
-      hx-include="this"
+      hx-include="#library-state"
       aria-label="{{ t('library.search_aria') }}"
     >
     <button
@@ -47,14 +57,21 @@
     <a href="/settings" class="btn btn--ghost">{{ t('nav.settings') }}</a>
   </div>
 
-  <!-- Paper list area -->
-  <div class="paper-list" id="paper-list">
-    {% include "partials/paper_list.html" %}
-  </div>
-</div>
+  <div class="library-panels">
+    <div class="main-content">
+      <div class="paper-list" id="paper-list">
+        {% include "partials/paper_list.html" %}
+      </div>
+    </div>
 
-<!-- Right column: Inspector -->
-<div class="inspector" id="inspector-panel">
-  {% include "partials/inspector.html" %}
+    <!-- Right column: Inspector -->
+    <div id="library-inspector-resizer" class="library-panel-resizer library-inspector-resizer"
+         role="separator" aria-orientation="vertical" tabindex="0"
+         aria-controls="inspector-panel" aria-valuemin="280" aria-valuemax="720" aria-valuenow="500"
+         aria-label="{{ t('library.resize_inspector') }}" title="{{ t('library.resize_sidebar_help') }}"></div>
+    <div class="inspector" id="inspector-panel">
+      {% include "partials/inspector.html" %}
+    </div>
+  </div>
 </div>
 {% endblock %}

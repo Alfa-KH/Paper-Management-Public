@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import logging
 import shutil
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Literal
@@ -176,6 +177,7 @@ class ImportAppService:
         library_root: Path,
         unsorted_folder_name: str = "未整理",
         extract_full_text: bool = False,
+        on_content_ready: Callable[[Path, str, int, int], object] | None = None,
     ) -> None:
         self._paper_repo = paper_repo
         self._metadata_resolver = metadata_resolver
@@ -183,6 +185,7 @@ class ImportAppService:
         self._library_root = library_root
         self._unsorted_folder_name = unsorted_folder_name
         self._extract_full_text = extract_full_text
+        self._on_content_ready = on_content_ready
         self._import_history: list[ImportResult] = []
 
     @property
@@ -438,6 +441,23 @@ class ImportAppService:
                 note_path,
                 exc_info=True,
             )
+            return
+
+        if extraction.provenance:
+            try:
+                from src.application.translation_layout import save_layout
+
+                save_layout(note_path, extraction.provenance, Path(pdf_to_extract))
+            except Exception:
+                logger.warning("Could not save PDF layout provenance")
+
+        if self._on_content_ready is not None:
+            try:
+                start = len(existing_md + BODY_SEPARATOR)
+                self._on_content_ready(note_path, paper.id.value, start, start + len(body_content))
+            except Exception:
+                # A failed queue write must not fail PDF import or leak secrets.
+                logger.warning("Could not enqueue translation; the English note is available")
 
     def _resolve_metadata(self, pdf_path: str) -> Metadata | None:
         """Attempt to resolve metadata through multiple strategies.

@@ -140,6 +140,14 @@ async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
     metadata_buffer = MetadataBuffer()
     library_root_path = Path(library_root_str) if library_root_str else _get_tmp_path()
 
+    from src.application.translation_service import TranslationService
+    from src.config.translation import TranslationSettings
+
+    translation_settings = TranslationSettings.from_settings(settings)
+    translation_service = None
+    if translation_settings.enabled and library_root_str:
+        translation_service = TranslationService(library_root_path, translation_settings.model)
+
     import_service = ImportAppService(
         paper_repo=paper_repo,
         metadata_resolver=metadata_resolver,
@@ -147,6 +155,7 @@ async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
         library_root=library_root_path,
         unsorted_folder_name=unsorted_folder_name,
         extract_full_text=extract_full_text,
+        on_content_ready=translation_service.enqueue if translation_service else None,
     )
 
     # Store in app state
@@ -158,6 +167,9 @@ async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
     state.vault_path = vault_path_str
     state.library_root = library_root_str
     state.config_path = ""  # Use default config path resolution
+    state.translation_service = translation_service
+    if translation_service is not None:
+        translation_service.start()
 
     # Modification B: Start FolderWatcher if watch_folder is configured
     watcher = None
@@ -201,6 +213,8 @@ async def lifespan(application: FastAPI) -> AsyncGenerator[None, None]:
             logger.warning("Error stopping FolderWatcher", exc_info=True)
 
     logger.info("Application shutting down")
+    if translation_service is not None:
+        translation_service.stop()
 
 
 def _create_stub_paper_repo() -> FilesystemPaperRepository:

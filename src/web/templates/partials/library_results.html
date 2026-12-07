@@ -1,0 +1,7 @@
+{% include "partials/paper_list.html" %}
+{% include "partials/library_navigation.html" %}
+{% if clear_inspector %}
+<div id="inspector-panel" hx-swap-oob="innerHTML">
+  {% with paper=none %}{% include "partials/inspector.html" %}{% endwith %}
+</div>
+{% endif %}

@@ -14,15 +14,13 @@ from urllib.parse import quote
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import HTMLResponse
 
-from src.application.library_service import SearchQuery
-from src.domain.paper import Paper
 from src.web.app import (
-    INITIAL_LETTERS,
     get_library_service,
     get_templates,
     get_vault_name_from_state,
 )
 from src.web.i18n import translate_for_request
+from src.web.library_view import LibraryFilters, build_library_context
 
 router = APIRouter()
 
@@ -32,16 +30,6 @@ logger = logging.getLogger(__name__)
 # ============================================================
 # Helpers
 # ============================================================
-
-
-def _build_letter_counts(papers: list[Paper]) -> dict[str, int]:
-    """Count papers per initial letter."""
-    counts: dict[str, int] = {letter: 0 for letter in INITIAL_LETTERS}
-    for paper in papers:
-        letter = paper.initial_letter.letter
-        if letter in counts:
-            counts[letter] += 1
-    return counts
 
 
 def _build_obsidian_open_uri(
@@ -93,44 +81,14 @@ async def library_page(
     author: str = Query(default=""),
     year: int | None = Query(default=None),
     tag: str = Query(default=""),
+    collection_id: str = Query(default=""),
 ) -> HTMLResponse:
-    """Render the main library page with 3-column layout."""
-    templates = get_templates()
-    service = get_library_service(request)
-    vault_name = get_vault_name_from_state(request)
-
-    # Get all papers for letter counts
-    all_papers = service.list_all()
-    letter_counts = _build_letter_counts(all_papers)
-
-    # Apply filters
-    if q:
-        # Cross-field free-text AND search (author/title/abstract/memo/year/tag)
-        papers = service.fulltext_search(q)
-    elif author or year or tag:
-        papers = service.search(SearchQuery(author=author, year=year, tag=tag))
-    elif letter:
-        papers = service.list_by_initial(letter)
-    else:
-        papers = all_papers
-
-    active_letter = letter.upper() if letter else ""
-
-    return templates.TemplateResponse(
-        request,
-        "library.html",
-        {
-            "papers": papers,
-            "initial_letters": INITIAL_LETTERS,
-            "active_letter": active_letter,
-            "letter_counts": letter_counts,
-            "vault_name": vault_name,
-            "search_query": q,
-            "search_author": author,
-            "search_year": year,
-            "search_tag": tag,
-        },
+    """Render the library with collection, initial, list and inspector columns."""
+    context = build_library_context(
+        request, LibraryFilters(collection_id, letter, q, author, year, tag)
     )
+    context["vault_name"] = get_vault_name_from_state(request)
+    return get_templates().TemplateResponse(request, "library.html", context)
 
 
 @router.get("/papers", response_class=HTMLResponse)
@@ -141,28 +99,17 @@ async def paper_list_partial(
     author: str = Query(default=""),
     year: int | None = Query(default=None),
     tag: str = Query(default=""),
+    collection_id: str = Query(default=""),
 ) -> HTMLResponse:
-    """Return paper list HTML partial (for htmx swaps)."""
-    templates = get_templates()
-    service = get_library_service(request)
-
-    if q:
-        # Cross-field free-text AND search (author/title/abstract/memo/year/tag)
-        papers = service.fulltext_search(q)
-    elif author or year or tag:
-        papers = service.search(SearchQuery(author=author, year=year, tag=tag))
-    elif letter:
-        papers = service.list_by_initial(letter)
-    else:
-        papers = service.list_all()
-
-    return templates.TemplateResponse(
+    """Refresh papers and the associated navigation in one htmx response."""
+    filters = LibraryFilters(collection_id, letter, q, author, year, tag)
+    response = get_templates().TemplateResponse(
         request,
-        "partials/paper_list.html",
-        {
-            "papers": papers,
-        },
+        "partials/library_results.html",
+        build_library_context(request, filters),
     )
+    response.headers["HX-Push-Url"] = filters.url()
+    return response
 
 
 @router.post("/library/rescan", response_class=HTMLResponse)
@@ -171,7 +118,7 @@ async def rescan_from_library(request: Request) -> HTMLResponse:
 
     Called from the toolbar rescan button via htmx. Triggers
     LibraryAppService.rescan() to rebuild the in-memory cache,
-    then returns the paper_list.html partial for htmx swap into
+    then returns the library results partial for htmx swap into
     #paper-list. Sends an HX-Trigger header to fire the showToast
     event on the client.
     """
@@ -182,7 +129,7 @@ async def rescan_from_library(request: Request) -> HTMLResponse:
     logger.info("Library rescan triggered from toolbar: %d papers found", paper_count)
 
     # Fetch refreshed paper list
-    papers = service.list_all()
+    context = build_library_context(request, LibraryFilters.from_current_url(request))
 
     # Build the HX-Trigger payload for toast notification
     toast_payload = json.dumps(
@@ -200,10 +147,8 @@ async def rescan_from_library(request: Request) -> HTMLResponse:
 
     response = templates.TemplateResponse(
         request,
-        "partials/paper_list.html",
-        {
-            "papers": papers,
-        },
+        "partials/library_results.html",
+        context,
     )
     response.headers["HX-Trigger"] = toast_payload
     return response

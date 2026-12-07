@@ -26,6 +26,7 @@ from src.web.app import (
     get_vault_path_from_state,
 )
 from src.web.helpers import to_vault_relative
+from src.web.library_view import LibraryFilters, build_library_context
 
 logger = logging.getLogger(__name__)
 
@@ -69,14 +70,12 @@ async def delete_paper(
         )
 
     # Return refreshed paper list + empty inspector
-    papers = library_service.list_all()
+    context = build_library_context(request, LibraryFilters.from_current_url(request))
 
     return templates.TemplateResponse(
         request,
         "partials/delete_result.html",
-        {
-            "papers": papers,
-        },
+        context,
     )
 
 

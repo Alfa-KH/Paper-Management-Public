@@ -19,7 +19,12 @@
     "obsidian_search_button": "Obsidianで検索",
     "rescan_title": "ライブラリを再スキャン",
     "initial_rail_aria": "頭文字インデックス",
-    "rescan_done": "再スキャンしました（{count}件）"
+    "rescan_done": "再スキャンしました（{count}件）",
+    "all_papers": "すべての論文",
+    "all_initials": "全",
+    "resize_sidebar": "左側パネルの幅を調整",
+    "resize_sidebar_help": "左右にドラッグして幅を調整。ダブルクリックで元の幅に戻します。",
+    "resize_inspector": "論文詳細パネルの幅を調整"
   },
   "settings": {
     "title": "設定",

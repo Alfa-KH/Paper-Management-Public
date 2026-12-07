@@ -1,37 +1,5 @@
-<!-- Delete result: htmx OOB multi-swap to refresh paper list and clear inspector.
-     The main response targets the inspector panel (clearing it),
-     while the OOB swap updates the paper list. -->
-
-<!-- Main target: clear inspector panel -->
-<div class="empty-state" style="height: 100%;">
-  <div class="empty-state__message">{{ t('inspector.select_paper_message') }}</div>
-  <p class="text-label">{{ t('inspector.select_paper_help') }}</p>
-</div>
-
-<!-- OOB swap: refresh the paper list -->
+{% with paper=none %}{% include "partials/inspector.html" %}{% endwith %}
 <div id="paper-list" hx-swap-oob="innerHTML">
-{% if papers %}
-{% for paper in papers %}
-<a class="paper-list__item"
-   hx-get="/inspector/{{ paper.id.value | urlencode }}"
-   hx-target="#inspector-panel"
-   hx-swap="innerHTML"
-   href="#"
-   data-paper-id="{{ paper.id.value }}">
-  <div class="paper-title">{{ paper.metadata.title }}</div>
-  <div style="display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-1);">
-    <span class="text-label">{{ paper.metadata.first_author.display_name }}{% if paper.metadata.authors | length > 1 %} {{ t('common.et_al') }}{% endif %}</span>
-    <span class="meta-chip">{{ paper.metadata.year.value }}</span>
-    {% if paper.metadata.doi %}
-    <span class="meta-chip">{{ paper.metadata.doi.value }}</span>
-    {% endif %}
-  </div>
-</a>
-{% endfor %}
-{% else %}
-<div class="empty-state">
-  <div class="empty-state__message">{{ t('paper_list.empty_message') }}</div>
-  <p class="text-label">{{ t('paper_list.empty_help') }}</p>
+  {% include "partials/paper_list.html" %}
 </div>
-{% endif %}
-</div>
+{% include "partials/library_navigation.html" %}
