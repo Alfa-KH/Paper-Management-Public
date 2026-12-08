@@ -93,6 +93,10 @@ body {
   margin: 0 auto;
 }
 
+.layout-container.library-layout {
+  max-width: none;
+}
+
 /* Collection navigation is only present on the library page. */
 .collection-sidebar {
   width: var(--collection-sidebar-width, 150px);
